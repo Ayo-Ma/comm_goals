@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Maleeek — Daily Growth Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --black: #0a0a0a;
+    --white: #f5f5f0;
+    --electric: #00c2ff;
+    --electric-dim: rgba(0,194,255,0.12);
+    --electric-border: rgba(0,194,255,0.3);
+    --gray: #1a1a1a;
+    --gray2: #2a2a2a;
+    --muted: #666;
+    --danger: #ff4d4d;
+    --success: #00e676;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--black);
+    color: var(--white);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+    padding: 0 0 80px;
+    overflow-x: hidden;
+  }
+  .header {
+    padding: 40px 24px 24px;
+    border-bottom: 1px solid var(--gray2);
+    position: relative;
+    overflow: hidden;
+  }
+  .header::before {
+    content: '';
+    position: absolute;
+    top: -60px; right: -60px;
+    width: 200px; height: 200px;
+    background: radial-gradient(circle, rgba(0,194,255,0.15) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .header-label { font-size: 10px; letter-spacing: 4px; color: var(--electric); text-transform: uppercase; margin-bottom: 8px; }
+  .header-title { font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 800; line-height: 1.1; margin-bottom: 6px; }
+  .header-sub { font-size: 11px; color: var(--muted); letter-spacing: 1px; }
+  .streak-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--electric-dim); border: 1px solid var(--electric-border);
+    border-radius: 4px; padding: 4px 10px; font-size: 11px; color: var(--electric);
+    margin-top: 14px; letter-spacing: 1px;
+  }
+  .date-nav {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 24px; border-bottom: 1px solid var(--gray2);
+  }
+  .date-nav button {
+    background: none; border: 1px solid var(--gray2); color: var(--muted);
+    width: 32px; height: 32px; border-radius: 4px; cursor: pointer; font-size: 14px; transition: all 0.2s;
+  }
+  .date-nav button:hover { border-color: var(--electric); color: var(--electric); }
+  .date-display { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; }
+  .tabs {
+    display: flex; border-bottom: 1px solid var(--gray2);
+    padding: 0 24px; overflow-x: auto;
+  }
+  .tab {
+    font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 2px;
+    text-transform: uppercase; color: var(--muted); padding: 14px 16px;
+    border: none; background: none; cursor: pointer; border-bottom: 2px solid transparent;
+    white-space: nowrap; transition: all 0.2s;
+  }
+  .tab.active { color: var(--electric); border-bottom-color: var(--electric); }
+  .tab:hover:not(.active) { color: var(--white); }
+  .section { display: none; padding: 24px; }
+  .section.active { display: block; }
+  .section-label { font-size: 9px; letter-spacing: 4px; text-transform: uppercase; color: var(--muted); margin-bottom: 16px; }
+  .habit-card {
+    background: var(--gray); border: 1px solid var(--gray2); border-radius: 8px;
+    padding: 16px; margin-bottom: 10px; cursor: pointer; transition: all 0.2s;
+    display: flex; align-items: flex-start; gap: 14px; position: relative; overflow: hidden;
+  }
+  .habit-card::before {
+    content: ''; position: absolute; left: 0; top: 0; bottom: 0;
+    width: 3px; background: var(--gray2); transition: background 0.2s;
+  }
+  .habit-card.done::before { background: var(--electric); }
+  .habit-card.done { border-color: var(--electric-border); background: rgba(0,194,255,0.05); }
+  .habit-check {
+    width: 20px; height: 20px; border: 1.5px solid var(--gray2); border-radius: 4px;
+    flex-shrink: 0; margin-top: 2px; display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s; font-size: 11px;
+  }
+  .habit-card.done .habit-check { background: var(--electric); border-color: var(--electric); color: var(--black); }
+  .habit-content { flex: 1; }
+  .habit-title { font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 600; margin-bottom: 3px; transition: color 0.2s; }
+  .habit-card.done .habit-title { color: var(--electric); }
+  .habit-desc { font-size: 10px; color: var(--muted); line-height: 1.5; }
+  .habit-tag { font-size: 9px; letter-spacing: 2px; text-transform: uppercase; padding: 2px 6px; border-radius: 3px; margin-top: 6px; display: inline-block; }
+  .tag-english { background: rgba(255,200,0,0.1); color: #ffc800; }
+  .tag-worth { background: rgba(0,230,118,0.1); color: var(--success); }
+  .tag-comms { background: rgba(0,194,255,0.1); color: var(--electric); }
+  .tag-followup { background: rgba(255,77,77,0.1); color: var(--danger); }
+  .progress-wrap {
+    display: flex; align-items: center; gap: 20px;
+    background: var(--gray); border: 1px solid var(--gray2);
+    border-radius: 8px; padding: 20px; margin-bottom: 24px;
+  }
+  .ring-wrap { position: relative; width: 70px; height: 70px; flex-shrink: 0; }
+  .ring-wrap svg { transform: rotate(-90deg); }
+  .ring-bg { fill: none; stroke: var(--gray2); stroke-width: 4; }
+  .ring-fill { fill: none; stroke: var(--electric); stroke-width: 4; stroke-linecap: round; transition: stroke-dashoffset 0.5s ease; }
+  .ring-num {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 800; color: var(--electric);
+  }
+  .progress-text { flex: 1; }
+  .progress-title { font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+  .progress-sub { font-size: 10px; color: var(--muted); line-height: 1.5; }
+  .journal-area { background: var(--gray); border: 1px solid var(--gray2); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+  .journal-label { font-size: 9px; letter-spacing: 3px; text-transform: uppercase; color: var(--electric); margin-bottom: 10px; }
+  .journal-area textarea {
+    width: 100%; background: none; border: none; outline: none;
+    color: var(--white); font-family: 'DM Mono', monospace; font-size: 12px;
+    line-height: 1.8; resize: none; min-height: 90px;
+  }
+  .journal-area textarea::placeholder { color: var(--muted); }
+  .save-btn {
+    width: 100%; background: var(--electric); color: var(--black); border: none;
+    border-radius: 6px; padding: 14px; font-family: 'Syne', sans-serif;
+    font-size: 13px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase;
+    cursor: pointer; transition: opacity 0.2s;
+  }
+  .save-btn:hover { opacity: 0.85; }
+  .resource-card { background: var(--gray); border: 1px solid var(--gray2); border-radius: 8px; padding: 16px; margin-bottom: 10px; display: flex; gap: 14px; align-items: flex-start; }
+  .resource-icon { width: 36px; height: 36px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+  .resource-title { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700; margin-bottom: 3px; }
+  .resource-desc { font-size: 10px; color: var(--muted); line-height: 1.5; margin-bottom: 6px; }
+  .resource-tag { font-size: 9px; letter-spacing: 2px; text-transform: uppercase; color: var(--electric); border: 1px solid var(--electric-border); padding: 2px 6px; border-radius: 3px; display: inline-block; }
+  .week-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 24px; }
+  .week-day { aspect-ratio: 1; border-radius: 6px; border: 1px solid var(--gray2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+  .week-day.filled { background: var(--electric-dim); border-color: var(--electric-border); }
+  .week-day.today { border-color: var(--electric); }
+  .week-day-label { font-size: 8px; color: var(--muted); letter-spacing: 1px; }
+  .week-day-num { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700; }
+  .week-day.filled .week-day-num { color: var(--electric); }
+  .score-bar-wrap { margin-bottom: 20px; }
+  .score-bar-label { display: flex; justify-content: space-between; font-size: 10px; margin-bottom: 6px; }
+  .score-bar-label span:first-child { color: var(--muted); letter-spacing: 1px; }
+  .score-bar-label span:last-child { color: var(--electric); }
+  .score-bar-track { height: 4px; background: var(--gray2); border-radius: 2px; overflow: hidden; }
+  .score-bar-fill { height: 100%; background: var(--electric); border-radius: 2px; transition: width 0.5s ease; }
+  .quote-box { border-left: 3px solid var(--electric); padding: 14px 16px; margin-bottom: 24px; background: var(--electric-dim); border-radius: 0 6px 6px 0; }
+  .quote-text { font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 600; line-height: 1.5; margin-bottom: 6px; }
+  .quote-attr { font-size: 10px; color: var(--muted); letter-spacing: 1px; }
+  .toast {
+    position: fixed; bottom: 24px; left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--electric); color: var(--black);
+    font-family: 'Syne', sans-serif; font-size: 12px; font-weight: 700;
+    letter-spacing: 2px; padding: 12px 24px; border-radius: 6px;
+    transition: transform 0.3s ease; z-index: 100; white-space: nowrap;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .divider { height: 1px; background: var(--gray2); margin: 20px 0; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-label">Personal OS</div>
+  <div class="header-title">Maleeek<br>Growth Tracker</div>
+  <div class="header-sub">Version 1.0 — Built for the long game</div>
+  <div class="streak-badge">🔥 <span id="streakCount">0</span> day streak</div>
+</div>
+
+<div class="date-nav">
+  <button onclick="changeDate(-1)">‹</button>
+  <div class="date-display" id="dateDisplay"></div>
+  <button onclick="changeDate(1)">›</button>
+</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('daily', this)">Daily</button>
+  <button class="tab" onclick="switchTab('journal', this)">Journal</button>
+  <button class="tab" onclick="switchTab('weekly', this)">Weekly</button>
+  <button class="tab" onclick="switchTab('resources', this)">Resources</button>
+</div>
+
+<div class="section active" id="tab-daily">
+  <div class="progress-wrap">
+    <div class="ring-wrap">
+      <svg width="70" height="70" viewBox="0 0 70 70">
+        <circle class="ring-bg" cx="35" cy="35" r="30"/>
+        <circle class="ring-fill" id="ringFill" cx="35" cy="35" r="30" stroke-dasharray="188.5" stroke-dashoffset="188.5"/>
+      </svg>
+      <div class="ring-num" id="ringNum">0%</div>
+    </div>
+    <div class="progress-text">
+      <div class="progress-title" id="progressTitle">Start your day.</div>
+      <div class="progress-sub" id="progressSub">Tick off each habit as you do it. No lying to yourself.</div>
+    </div>
+  </div>
+  <div class="section-label">Today's Habits</div>
+  <div id="habitList"></div>
+</div>
+
+<div class="section" id="tab-journal">
+  <div class="section-label">Daily Reflection</div>
+  <div class="journal-area">
+    <div class="journal-label">Win of the day</div>
+    <textarea id="j-win" placeholder="Something you did well today, no matter how small..." rows="3"></textarea>
+  </div>
+  <div class="journal-area">
+    <div class="journal-label">Where you held back</div>
+    <textarea id="j-held" placeholder="Did you go quiet when you should have spoken? Did you undersell yourself?" rows="3"></textarea>
+  </div>
+  <div class="journal-area">
+    <div class="journal-label">One thing to say tomorrow</div>
+    <textarea id="j-tomorrow" placeholder="One real thing you will say, ask, or follow up on tomorrow..." rows="3"></textarea>
+  </div>
+  <div class="journal-area">
+    <div class="journal-label">English practice — write freely</div>
+    <textarea id="j-english" placeholder="Write anything in full English. No shortcuts. No abbreviations. Just practice..." rows="4"></textarea>
+  </div>
+  <button class="save-btn" onclick="saveJournal()">Save Today's Entry</button>
+</div>
+
+<div class="section" id="tab-weekly">
+  <div class="section-label">This Week</div>
+  <div class="week-grid" id="weekGrid"></div>
+  <div class="divider"></div>
+  <div class="section-label">Area Scores</div>
+  <div class="score-bar-wrap">
+    <div class="score-bar-label"><span>English Practice</span><span id="score-english">0%</span></div>
+    <div class="score-bar-track"><div class="score-bar-fill" id="bar-english" style="width:0%"></div></div>
+  </div>
+  <div class="score-bar-wrap">
+    <div class="score-bar-label"><span>Knowing My Worth</span><span id="score-worth">0%</span></div>
+    <div class="score-bar-track"><div class="score-bar-fill" id="bar-worth" style="width:0%"></div></div>
+  </div>
+  <div class="score-bar-wrap">
+    <div class="score-bar-label"><span>Communication</span><span id="score-comms">0%</span></div>
+    <div class="score-bar-track"><div class="score-bar-fill" id="bar-comms" style="width:0%"></div></div>
+  </div>
+  <div class="score-bar-wrap">
+    <div class="score-bar-label"><span>Following Up</span><span id="score-followup">0%</span></div>
+    <div class="score-bar-track"><div class="score-bar-fill" id="bar-followup" style="width:0%"></div></div>
+  </div>
+</div>
+
+<div class="section" id="tab-resources">
+  <div class="section-label">Free Resources — No Excuses</div>
+  <div class="quote-box">
+    <div class="quote-text">"You don't rise to the level of your goals. You fall to the level of your systems."</div>
+    <div class="quote-attr">— James Clear</div>
+  </div>
+  <div class="resource-card">
+    <div class="resource-icon" style="background:rgba(255,0,0,0.1);">▶</div>
+    <div>
+      <div class="resource-title">Charisma on Command</div>
+      <div class="resource-desc">How to be confident, direct and likeable. Watch 2 videos a week minimum. Start with "How to be confident in any situation."</div>
+      <span class="resource-tag">YouTube · Free · Comms</span>
+    </div>
+  </div>
+  <div class="resource-card">
+    <div class="resource-icon" style="background:rgba(255,200,0,0.1);">▶</div>
+    <div>
+      <div class="resource-title">Alex Hormozi — Pricing & Value</div>
+      <div class="resource-desc">Search "Hormozi charge more" or "Hormozi value equation". Rewires how you think about what you deserve to earn.</div>
+      <span class="resource-tag">YouTube · Free · Worth</span>
+    </div>
+  </div>
+  <div class="resource-card">
+    <div class="resource-icon" style="background:rgba(0,194,255,0.1);">▶</div>
+    <div>
+      <div class="resource-title">Speak English With Vanessa</div>
+      <div class="resource-desc">Natural English — not stiff or textbook. 15 mins a day while eating or before bed is enough to shift in 30 days.</div>
+      <span class="resource-tag">YouTube · Free · English</span>
+    </div>
+  </div>
+  <div class="resource-card">
+    <div class="resource-icon" style="background:rgba(0,230,118,0.1);">📖</div>
+    <div>
+      <div class="resource-title">How to Win Friends & Influence People</div>
+      <div class="resource-desc">Search the free PDF online. One of the most important books on communication ever written. Read one chapter a week.</div>
+      <span class="resource-tag">PDF · Free · Comms</span>
+    </div>
+  </div>
+  <div class="resource-card">
+    <div class="resource-icon" style="background:rgba(255,77,77,0.1);">📖</div>
+    <div>
+      <div class="resource-title">Never Split the Difference — Chris Voss</div>
+      <div class="resource-desc">FBI negotiator. Teaches you how to ask for what you want without sounding desperate or aggressive. Search free PDF.</div>
+      <span class="resource-tag">PDF · Free · Worth + Followup</span>
+    </div>
+  </div>
+  <div class="divider"></div>
+  <div class="section-label">Daily Micro-Practices</div>
+  <div class="resource-card">
+    <div class="resource-icon" style="background:rgba(0,194,255,0.1);">✍️</div>
+    <div>
+      <div class="resource-title">Write one paragraph in full English daily</div>
+      <div class="resource-desc">In your journal tab. No pidgin. No shortcuts. Full sentences. This alone changes how you speak in 60 days.</div>
+      <span class="resource-tag">Daily · English</span>
+    </div>
+  </div>
+  <div class="resource-card">
+    <div class="resource-icon" style="background:rgba(0,230,118,0.1);">💬</div>
+    <div>
+      <div class="resource-title">Say one uncomfortable thing per day</div>
+      <div class="resource-desc">Ask for clarity. Follow up on money. State your price without apologising. One real thing daily — no skipping.</div>
+      <span class="resource-tag">Daily · Worth + Comms</span>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const HABITS = [
+  { id: 'h1', title: 'Watched one YouTube resource', desc: 'Charisma on Command, Hormozi, or Vanessa. Even 10 mins counts.', tag: 'comms', tagLabel: 'Communication' },
+  { id: 'h2', title: 'Wrote in full English today', desc: 'At least one paragraph. No shortcuts. Use the journal tab.', tag: 'english', tagLabel: 'English' },
+  { id: 'h3', title: 'Said one uncomfortable thing', desc: 'Asked for clarity, followed up, stated your price, pushed back on something.', tag: 'worth', tagLabel: 'Know My Worth' },
+  { id: 'h4', title: 'No AI wrote my message today', desc: "You drafted it yourself first. Even if it wasn't perfect.", tag: 'comms', tagLabel: 'Communication' },
+  { id: 'h5', title: 'Followed up on something pending', desc: 'A payment, a reply, a question. One thing you were avoiding.', tag: 'followup', tagLabel: 'Follow Up' },
+  { id: 'h6', title: 'Read or listened for 15 mins', desc: 'Book, article, podcast. Anything that grows your mind.', tag: 'english', tagLabel: 'English' },
+  { id: 'h7', title: 'Reminded myself of my value today', desc: "You built something, solved something, delivered something. Write it down.", tag: 'worth', tagLabel: 'Know My Worth' },
+];
+
+let currentDate = new Date();
+currentDate.setHours(0,0,0,0);
+
+function dateKey(d) { return d.toISOString().split('T')[0]; }
+function getData(key) { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; } }
+function setData(key, val) { localStorage.setItem(key, JSON.stringify(val)); }
+function getTodayHabits() { return getData('habits_' + dateKey(currentDate)); }
+
+function toggleHabit(id) {
+  const key = 'habits_' + dateKey(currentDate);
+  const h = getData(key);
+  h[id] = !h[id];
+  setData(key, h);
+  renderHabits();
+  renderProgress();
+  updateStreak();
+}
+
+function renderHabits() {
+  const done = getTodayHabits();
+  document.getElementById('habitList').innerHTML = HABITS.map(h => `
+    <div class="habit-card ${done[h.id] ? 'done' : ''}" onclick="toggleHabit('${h.id}')">
+      <div class="habit-check">${done[h.id] ? '✓' : ''}</div>
+      <div class="habit-content">
+        <div class="habit-title">${h.title}</div>
+        <div class="habit-desc">${h.desc}</div>
+        <span class="habit-tag tag-${h.tag}">${h.tagLabel}</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderProgress() {
+  const done = getTodayHabits();
+  const count = HABITS.filter(h => done[h.id]).length;
+  const pct = Math.round((count / HABITS.length) * 100);
+  document.getElementById('ringFill').style.strokeDashoffset = 188.5 - (188.5 * pct / 100);
+  document.getElementById('ringNum').textContent = pct + '%';
+  const titles = ['Start your day.','Keep going.','You\'re building.','More than halfway.','Strong finish.','Almost there.','Locked in.','Perfect day. 🔥'];
+  const subs = [
+    'Tick off each habit as you do it. No lying to yourself.',
+    'One by one. That\'s all it takes.',
+    'This is what growth looks like up close.',
+    'Past the halfway mark. Push through.',
+    'You\'re in the top 20% already.',
+    'One or two left. Don\'t stop now.',
+    'Final stretch. Lock it in.',
+    'You went all in today. Remember this feeling.'
+  ];
+  const idx = Math.min(count, 7);
+  document.getElementById('progressTitle').textContent = titles[idx];
+  document.getElementById('progressSub').textContent = subs[idx];
+}
+
+function updateStreak() {
+  let streak = 0;
+  let d = new Date(); d.setHours(0,0,0,0);
+  while(true) {
+    const h = getData('habits_' + dateKey(d));
+    if(HABITS.filter(hab => h[hab.id]).length < HABITS.length) break;
+    streak++;
+    d.setDate(d.getDate() - 1);
+  }
+  document.getElementById('streakCount').textContent = streak;
+}
+
+function renderDate() {
+  const today = new Date(); today.setHours(0,0,0,0);
+  const isToday = currentDate.getTime() === today.getTime();
+  document.getElementById('dateDisplay').textContent = isToday
+    ? 'Today'
+    : currentDate.toLocaleDateString('en-GB', { weekday:'short', month:'short', day:'numeric' });
+}
+
+function changeDate(dir) {
+  currentDate.setDate(currentDate.getDate() + dir);
+  renderDate(); renderHabits(); renderProgress(); loadJournal();
+}
+
+function switchTab(name, el) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  el.classList.add('active');
+  if(name === 'weekly') renderWeekly();
+}
+
+function loadJournal() {
+  const j = getData('journal_' + dateKey(currentDate));
+  document.getElementById('j-win').value = j.win || '';
+  document.getElementById('j-held').value = j.held || '';
+  document.getElementById('j-tomorrow').value = j.tomorrow || '';
+  document.getElementById('j-english').value = j.english || '';
+}
+
+function saveJournal() {
+  setData('journal_' + dateKey(currentDate), {
+    win: document.getElementById('j-win').value,
+    held: document.getElementById('j-held').value,
+    tomorrow: document.getElementById('j-tomorrow').value,
+    english: document.getElementById('j-english').value,
+  });
+  showToast('Entry saved ✓');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+function renderWeekly() {
+  const today = new Date(); today.setHours(0,0,0,0);
+  const monday = new Date(today);
+  monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+  const days = ['M','T','W','T','F','S','S'];
+  let html = '';
+  const tagMap = { english: ['h2','h6'], worth: ['h3','h7'], comms: ['h1','h4'], followup: ['h5'] };
+  const tagTotals = { english:0, worth:0, comms:0, followup:0 };
+  const tagMax = { english:14, worth:14, comms:14, followup:7 };
+
+  for(let i = 0; i < 7; i++) {
+    const d = new Date(monday); d.setDate(monday.getDate() + i);
+    const h = getData('habits_' + dateKey(d));
+    const count = HABITS.filter(hab => h[hab.id]).length;
+    const filled = count === HABITS.length;
+    const isToday = d.getTime() === today.getTime();
+    html += `<div class="week-day ${filled?'filled':''} ${isToday?'today':''}">
+      <div class="week-day-label">${days[i]}</div>
+      <div class="week-day-num">${d.getDate()}</div>
+    </div>`;
+    for(const [tag, ids] of Object.entries(tagMap)) {
+      ids.forEach(id => { if(h[id]) tagTotals[tag]++; });
+    }
+  }
+  document.getElementById('weekGrid').innerHTML = html;
+  for(const tag of Object.keys(tagMap)) {
+    const pct = Math.round((tagTotals[tag] / tagMax[tag]) * 100);
+    document.getElementById('score-' + tag).textContent = pct + '%';
+    document.getElementById('bar-' + tag).style.width = pct + '%';
+  }
+}
+
+renderDate(); renderHabits(); renderProgress(); updateStreak(); loadJournal();
+</script>
+</body>
+</html>
